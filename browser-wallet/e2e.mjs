@@ -236,7 +236,7 @@ try {
   });
   await step("both wallets publish their private accounts", async () => {
     // The sender reads its review for longer than a cut takes: the wallet signs at the newer head with the same facts.
-    await sender.publish("1", { review: 12_000 });
+    await sender.publish({ review: 12_000 });
     await receiver.publish();
     await sender.until(READY, 180, "the sender's registration");
     await receiver.until(READY, 180, "the receiver's registration");

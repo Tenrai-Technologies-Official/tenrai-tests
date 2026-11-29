@@ -3,10 +3,9 @@ import { ReferencePage } from "../reference-page.mjs";
 
 export class ProductionWalletPage extends WalletPage {
   async publishPaid() {
-    await this.until(this.visible("private-registration-max-fee"), 60, "the explicit registration fee cap");
-    await this.fill("private-registration-max-fee", "2");
-    await this.publish(); await this.approve();
+    const fee = await this.publish();
     await this.until("!document.getElementById('private-open-enter').disabled", 180, "QC-verified funded registration");
+    return fee;
   }
   async cancelActualProof(amount) {
     await this.enter(amount); await this.approve(); await this.until(this.visible("private-proof"), 90, "the actual proof worker");

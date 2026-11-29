@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { serveWallet } from "../wallet-server.mjs";
 import { ProductionWalletPage, ProductionReferencePage } from "./pages.mjs";
 import { openWallet } from "./sqlite-wallet.mjs";
-import { privateSettled } from "./sdk-flows.mjs";
+import { privateSettled, publicBalance } from "./sdk-flows.mjs";
 import { until, json } from "./processes.mjs";
 import { verifyBrowserAssets } from "./browser-assets.mjs";
 
@@ -51,9 +51,24 @@ export async function browserFlow({ sdk, wasm, client, network, directory, optio
     await step("both real browser wallets explicitly approve paid registration", async () => {
       if (classic) { await sender.restore(network.accounts.sender.phrase); await receiver.restore(network.accounts.receiver.phrase); }
       else { await sender.restorePrivate(network.accounts.sender.phrase); await receiver.restorePrivate(network.accounts.receiver.phrase); }
-      await sender.publishPaid(); await receiver.publishPaid();
-      assert.equal(sender.requests.filter((row) => /\/private\/registrations$/.test(row.url)).length, 1);
-      assert.equal(receiver.requests.filter((row) => /\/private\/registrations$/.test(row.url)).length, 1);
+      if (classic) {
+        await sender.until(sender.visible("private-register"), 60, "the publish button");
+        await sender.click("private-register");
+        await sender.until("document.getElementById('review-dialog').open", 90, "the registration review");
+        await sender.eval("document.getElementById('review-dialog').close('cancel')");
+        await sender.until("!document.getElementById('private-register').disabled", 30, "the cancelled registration to close");
+        assert.equal(sender.requests.filter((row) => /\/private\/registrations$/.test(row.url)).length, 0);
+      }
+      for (const [page, oracle] of [[sender, senderOracle], [receiver, receiverOracle]]) {
+        const balance = classic ? (await oracle.wallet.balance(client)).atoms : null;
+        const fee = await page.publishPaid();
+        if (classic) await publicBalance(oracle.wallet, client, balance - fee, network.healthy);
+      }
+      for (const page of pages) {
+        const posts = page.requests.filter((row) => /\/private\/registrations$/.test(row.url));
+        assert.equal(new Set(posts.map((row) => row.body)).size, 1, "one approved registration may retry only its original frame");
+        assert.match(JSON.parse(posts[0].body).bytes, /^(?:[0-9a-f]{2})+$/);
+      }
     });
     await step("cancelling a real browser proof produces no executable POST or retained spend", async () => {
       const before = sender.requests.filter((entry) => /\/private\/(enters|transfers|exits)$/.test(entry.url)).length;

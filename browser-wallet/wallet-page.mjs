@@ -1,5 +1,6 @@
 // What a person does in the normal web wallet, for the tests in this folder.
 
+import assert from "node:assert/strict";
 import { Browser, sleep } from "./browser.mjs";
 
 export const ATOMS = 100_000_000n;
@@ -55,18 +56,19 @@ export class WalletPage extends Browser {
     await this.until(READY, 120, "the private buttons");
   }
 
-  /** Publishes the private account; the wallet pays its fee from public coins, up to `maximum` TRAI. With `review`
-   * milliseconds the review stays open as long, as a person reads it while the chain moves on. */
-  async publish(maximum = "1", { review = 0 } = {}) {
+  async publish({ review = 0 } = {}) {
     await this.until(this.visible("private-register"), 60, "the publish button");
-    await this.until(this.visible("private-registration-max-fee"), 30, "the field of the maximum fee");
-    await this.fill("private-registration-max-fee", maximum);
+    assert.equal(await this.eval("Boolean(document.getElementById('private-registration-max-fee'))"), false);
     await this.click("private-register");
-    if (review) {
-      await this.until("document.getElementById('review-dialog').open", 90, "the review");
-      await sleep(review);
-    }
+    await this.until("document.getElementById('review-dialog').open", 90, "the registration review");
+    const fee = await this.eval(`[...document.querySelectorAll('#review-details dt')].find(row => row.textContent === 'Fee')?.nextElementSibling.textContent`);
+    assert.match(fee, /^\d+(?:\.\d{1,8})? TRAI$/);
+    const [whole, fractional = ""] = fee.split(" ")[0].split(".");
+    const feeAtoms = BigInt(whole) * ATOMS + BigInt(fractional.padEnd(8, "0"));
+    assert(feeAtoms > 0n);
+    if (review) await sleep(review);
     await this.approve();
+    return feeAtoms;
   }
 
   /** Waits for the check to end and the balance to read as `atoms`. */
