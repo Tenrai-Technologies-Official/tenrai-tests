@@ -59,8 +59,8 @@ export function journalStore(directory, namespace, chainId) {
       lease.exec("BEGIN EXCLUSIVE"); assert.equal(lease.isTransaction, true); owned = true;
       return { release() { if (owned) { lease.exec("ROLLBACK"); assert.equal(lease.isTransaction, false); owned = false; } } };
     },
-    async read(name) { if (!["state", "mark", "sends"].includes(name)) throw new Error("Unexpected fixture record"); return read(name); },
-    async write(name, bytes) { if (!["state", "mark", "sends"].includes(name)) throw new Error("Unexpected fixture record"); write(name, bytes); },
+    async read(name) { if (!["state", "mark", "sends", "conversions"].includes(name)) throw new Error("Unexpected fixture record"); return read(name); },
+    async write(name, bytes) { if (!["state", "mark", "sends", "conversions"].includes(name)) throw new Error("Unexpected fixture record"); write(name, bytes); },
   };
   const publicTransfers = {
     chainId,
